@@ -1,44 +1,43 @@
-// 1. Check Login Status
+// ==========================================
+// 1. AUTHENTICATION & INIT
+// ==========================================
 const userId = sessionStorage.getItem("quickFixProId");
 if (!userId) {
     window.location.href = "index.html";
 }
 
-// 2. Load Data on Page Load
 window.onload = async function() {
     await loadUserProfile();
-    await loadSkillGraphStats(userId); // <-- SKILLGRAPH: Load XP and animate bar
+    await loadSkillGraphStats(userId); 
+    await loadEarnedBadges(); // <-- Replaces the old popup modal!
     await loadOpenJobs();
     await loadMyActiveJobs();
 };
 
-// --- Profile & Logout ---
+// ==========================================
+// 2. PROFILE & LOGOUT
+// ==========================================
 async function loadUserProfile() {
     try {
         const response = await fetch(`http://127.0.0.1:8000/auth/user/${userId}`);
         const user = await response.json();
-        document.getElementById('welcomeName').innerText = `Welcome, ${user.name}`;
+        
+        document.getElementById('welcomeName').innerText = user.name;
         document.getElementById('welcomeEmail').innerText = user.email;
         
-        // --- NEW: Set the avatar to their first initial! ---
+        // Set the avatar to their first initial
         const avatarEl = document.getElementById('profileAvatar');
         if (avatarEl && user.name) {
             avatarEl.innerText = user.name.charAt(0).toUpperCase();
         }
-    } catch (error) {
-        console.error("Failed to load profile", error);
-    }
+    } catch (error) { console.error("Failed to load profile", error); }
 }
 
-document.getElementById('logoutBtn').addEventListener('click', () => {
-    sessionStorage.removeItem("quickFixProId");
-    window.location.href = "index.html";
-});
-
-// --- SKILLGRAPH UPSKILLING ENGINE LOGIC ---
+// ==========================================
+// 3. SKILLGRAPH UPSKILLING ENGINE
+// ==========================================
 async function loadSkillGraphStats(professionalId) {
     try {
-        // Fetch the user's profile data which now includes 'xp' and 'level'
         const response = await fetch(`http://127.0.0.1:8000/auth/user/${professionalId}`); 
         if (!response.ok) return;
 
@@ -58,28 +57,64 @@ async function loadSkillGraphStats(professionalId) {
         if (currentLevel === 4) title = "Expert";
         if (currentLevel >= 5) title = "Master";
 
-        // Update the HTML Elements (Safeguarded in case the HTML isn't saved yet)
-        const titleEl = document.getElementById("pro-title");
-        const xpTextEl = document.getElementById("pro-xp-text");
-        const xpNeededEl = document.getElementById("pro-xp-needed");
-        const progressFillEl = document.getElementById("pro-progress-fill");
-
-        if(titleEl) titleEl.innerText = `⭐ Level ${currentLevel}: ${title}`;
-        if(xpTextEl) xpTextEl.innerText = `${totalXP} XP`;
-        if(xpNeededEl) xpNeededEl.innerText = `${250 - xpTowardsNextLevel} XP to Level ${currentLevel + 1}`;
+        document.getElementById("pro-title").innerText = `⭐ Level ${currentLevel}: ${title}`;
+        document.getElementById("pro-xp-text").innerText = `${totalXP} XP`;
+        document.getElementById("pro-xp-needed").innerText = `${250 - xpTowardsNextLevel} XP to Next Level`;
         
         // Animate the progress bar fill!
-        if(progressFillEl) progressFillEl.style.width = `${progressPercentage}%`;
+        setTimeout(() => {
+            document.getElementById("pro-progress-fill").style.width = `${progressPercentage}%`;
+        }, 500);
 
+    } catch (error) { console.error("Error loading SkillGraph data:", error); }
+}
+
+// ==========================================
+// 4. INLINE BADGES (Replaced Modal)
+// ==========================================
+async function loadEarnedBadges() {
+    const container = document.getElementById('profileBadgesContainer');
+    container.innerHTML = '<span class="small text-muted spinner-border spinner-border-sm me-2"></span><span class="small text-muted">Loading badges...</span>';
+
+    try {
+        const skillsRes = await fetch(`http://127.0.0.1:8000/auth/user/${userId}/skills`);
+        const skills = await skillsRes.json();
+        
+        if (skills.length === 0) {
+            container.innerHTML = '<span class="badge bg-light text-secondary border">No badges earned yet</span>';
+            return;
+        }
+
+        container.innerHTML = ''; 
+        skills.forEach(skill => {
+            // Assign Emoji based on category
+            let icon = "🏅";
+            const cat = skill.category.toLowerCase();
+            if(cat.includes("plumb")) icon = "🚰";
+            if(cat.includes("electric")) icon = "⚡";
+            if(cat.includes("clean")) icon = "🧹";
+
+            container.innerHTML += `
+                <div class="badge bg-white text-dark border d-flex align-items-center p-2 shadow-sm">
+                    <span class="fs-4 me-2">${icon}</span>
+                    <div class="text-start">
+                        <div class="fw-bold lh-1">${skill.category}</div>
+                        <div class="small text-primary lh-1 mt-1">Lv. ${skill.level} (${skill.xp} XP)</div>
+                    </div>
+                </div>
+            `;
+        });
     } catch (error) {
-        console.error("Error loading SkillGraph data:", error);
+        container.innerHTML = '<span class="badge bg-danger">Failed to load badges</span>';
     }
 }
 
-// --- Left Panel: The Job Market (Open Jobs Only) ---
+// ==========================================
+// 5. THE JOB MARKET (Open Jobs)
+// ==========================================
 async function loadOpenJobs() {
     const container = document.getElementById('jobList');
-    container.innerHTML = '<p>Loading available jobs...</p>';
+    container.innerHTML = '<div class="text-center text-muted mt-5"><div class="spinner-border text-success mb-3" role="status"></div><p>Scanning marketplace...</p></div>';
 
     try {
         const response = await fetch('http://127.0.0.1:8000/jobs/');
@@ -89,37 +124,51 @@ async function loadOpenJobs() {
         const openJobs = allJobs.filter(job => job.status === 'open').reverse();
 
         if (openJobs.length === 0) {
-            container.innerHTML = '<p style="color: var(--text-muted);">No open jobs available right now.</p>';
+            container.innerHTML = `
+                <div class="text-center text-muted mt-5 p-5 bg-light rounded-4 border">
+                    <i class="bi bi-inbox fs-1 mb-3 text-secondary"></i>
+                    <h5>No open requests right now</h5>
+                    <p class="small">Check back later when Customers post new jobs.</p>
+                </div>`;
             return;
         }
 
-        container.innerHTML = ''; // Clear loading text
+        container.innerHTML = ''; 
 
         openJobs.forEach(job => {
             const card = document.createElement('div');
-            card.className = 'job-card';
-            
-            // Notice the location is protected here!
+            card.className = "card border shadow-sm mb-3";
             card.innerHTML = `
-                <div class="job-title">${job.title} <span class="status-badge status-open">Open</span></div>
-                <div class="job-meta">Category: ${job.category} | 🔒 Location protected until accepted</div>
-                <div style="font-size: 14px; margin-bottom: 10px;">${job.description}</div>
-                
-                <div class="bid-input-group">
-                    <input type="number" id="bid-amount-${job.id}" placeholder="Your Offer ($)" step="0.01">
-                    <button onclick="placeBid(${job.id})">Send Offer</button>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h5 class="card-title fw-bold mb-0">${job.title}</h5>
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary rounded-pill px-3 py-2">Open</span>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <span class="badge bg-light text-secondary border me-2"><i class="bi bi-tag-fill me-1"></i>${job.category}</span>
+                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning"><i class="bi bi-shield-lock-fill text-warning me-1"></i>Location protected until accepted</span>
+                    </div>
+                    
+                    <p class="card-text text-muted small">${job.description}</p>
+                    
+                    <div class="bg-light p-3 rounded-3 mt-3 border">
+                        <label class="small fw-bold text-muted mb-2">SUBMIT YOUR OFFER</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white">$</span>
+                            <input type="number" id="bid-amount-${job.id}" class="form-control bg-white" placeholder="0.00" step="0.01">
+                            <button class="btn btn-success fw-bold px-4" onclick="placeBid(${job.id})">Send Offer</button>
+                        </div>
+                        <div id="bid-msg-${job.id}" class="small mt-2 fw-bold text-center"></div>
+                    </div>
                 </div>
-                <div id="bid-msg-${job.id}" style="font-size: 13px; margin-top: 8px; font-weight: bold;"></div>
             `;
             container.appendChild(card);
         });
-
-    } catch (error) {
-        container.innerHTML = '<p style="color: red;">Failed to load the job market.</p>';
-    }
+    } catch (error) { container.innerHTML = '<div class="alert alert-danger">Failed to load the job market.</div>'; }
 }
 
-// Inline Bid Submission
+// Bidding Logic
 async function placeBid(jobId) {
     const amountInput = document.getElementById(`bid-amount-${jobId}`);
     const msgDiv = document.getElementById(`bid-msg-${jobId}`);
@@ -127,12 +176,12 @@ async function placeBid(jobId) {
 
     if (!amount || amount <= 0) {
         msgDiv.innerText = "Please enter a valid amount.";
-        msgDiv.style.color = "red";
+        msgDiv.className = "small mt-2 fw-bold text-center text-danger";
         return;
     }
 
     msgDiv.innerText = "Submitting offer...";
-    msgDiv.style.color = "var(--primary)";
+    msgDiv.className = "small mt-2 fw-bold text-center text-primary";
 
     try {
         const response = await fetch('http://127.0.0.1:8000/bids/', {
@@ -140,176 +189,116 @@ async function placeBid(jobId) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 job_id: jobId,
-                professional_id: parseInt(userId), // Uses sessionStorage!
+                professional_id: parseInt(userId), 
                 amount: amount
             })
         });
 
         if (response.ok) {
-            msgDiv.innerText = "Offer sent successfully!";
-            msgDiv.style.color = "green";
-            amountInput.value = ''; // Clear the box
+            msgDiv.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Offer sent successfully!';
+            msgDiv.className = "small mt-2 fw-bold text-center text-success";
+            amountInput.value = ''; 
         } else {
             const data = await response.json();
             msgDiv.innerText = `Error: ${data.detail}`;
-            msgDiv.style.color = "red";
+            msgDiv.className = "small mt-2 fw-bold text-center text-danger";
         }
     } catch (error) {
         msgDiv.innerText = "Failed to connect to server.";
-        msgDiv.style.color = "red";
+        msgDiv.className = "small mt-2 fw-bold text-center text-danger";
     }
 }
 
-// --- Right Panel: My Active Jobs ---
-// --- Right Panel: My Active Jobs ---
+// ==========================================
+// 6. MY ACTIVE JOBS (Assigned Work)
+// ==========================================
 async function loadMyActiveJobs() {
     const container = document.getElementById('myActiveJobs');
-    container.innerHTML = '<p>Loading your assigned work...</p>';
+    container.innerHTML = '<div class="text-center text-muted mt-5"><div class="spinner-border text-success mb-3" role="status"></div><p>Loading your workload...</p></div>';
 
     try {
         const response = await fetch(`http://127.0.0.1:8000/jobs/professional/${userId}`);
         const myJobs = await response.json();
 
         if (myJobs.length === 0) {
-            container.innerHTML = '<p style="color: var(--text-muted);">You have no active jobs assigned to you yet.</p>';
+            container.innerHTML = `
+                <div class="text-center text-muted mt-5 p-5 bg-light rounded-4 border">
+                    <i class="bi bi-briefcase fs-1 mb-3 text-secondary"></i>
+                    <h5>No assigned work yet</h5>
+                    <p class="small">Head over to the Job Market and submit some bids!</p>
+                </div>`;
             return;
         }
 
-        container.innerHTML = ''; // Clear loading text
+        container.innerHTML = ''; 
 
         for (const job of myJobs) {
             const card = document.createElement('div');
-            card.className = 'job-card';
             
-            // --- NEW: DYNAMIC STATUS & STYLING ---
-            let statusBg = "#D1FAE5";
-            let statusColor = "#059669";
-            let statusText = "In Progress";
-            card.style.borderColor = "var(--success)"; // Green border for active
-
+            // Dynamic styling based on completion
+            let badgeClass = "bg-success";
+            let badgeText = "In Progress";
+            let cardClass = "card border shadow-sm mb-3 border-success";
+            
             if (job.status === 'completed') {
-                statusBg = "#F1F5F9"; // Gray out the badge
-                statusColor = "#64748B";
-                statusText = "Completed ✅";
-                card.style.borderColor = "#CBD5E1"; // Gray border for finished jobs
-                card.style.opacity = "0.8"; // Slightly fade completed jobs
+                badgeClass = "bg-secondary";
+                badgeText = "Completed ✅";
+                cardClass = "card border mb-3 bg-light opacity-75"; 
             }
+            card.className = cardClass;
 
-            // Fetch the customer's contact info for this specific job
-            let customerHtml = '<div style="font-size: 12px; color: gray;">Loading customer info...</div>';
+            // Fetch Customer Info dynamically
+            let customerHtml = '<div class="small text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Loading customer...</div>';
             try {
                 const custRes = await fetch(`http://127.0.0.1:8000/auth/user/${job.customer_id}`);
                 if (custRes.ok) {
                     const cust = await custRes.json();
                     customerHtml = `
-                        <div class="customer-card">
-                            <div style="font-weight: bold; font-size: 14px;">Customer: ${cust.name}</div>
-                            <div style="font-size: 13px; color: var(--text-muted); margin-top: 3px;">Contact: ${cust.email}</div>
+                        <div class="d-flex align-items-center bg-white p-3 rounded mb-3 border">
+                            <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center fw-bold me-3" style="width: 40px; height: 40px;">${cust.name.charAt(0)}</div>
+                            <div>
+                                <div class="fw-bold fs-6">Customer: ${cust.name}</div>
+                                <div class="text-muted small"><i class="bi bi-envelope me-1"></i>${cust.email}</div>
+                            </div>
                         </div>
                     `;
                 }
             } catch(e) { console.error("Could not load customer info"); }
 
-            // --- NEW: SHOW THE CUSTOMER'S REVIEW IF COMPLETED ---
+            // Handle Reviews
             let reviewHtml = "";
             if (job.status === 'completed' && job.rating) {
                 let stars = '⭐'.repeat(job.rating);
                 reviewHtml = `
-                    <div style="margin-top: 15px; padding: 12px; background: #FFFBEB; border-radius: 6px; border-left: 3px solid #F59E0B;">
-                        <div style="font-size: 14px; margin-bottom: 4px;">${stars}</div>
-                        <div style="font-size: 13px; color: #475569; font-style: italic;">"${job.review}"</div>
+                    <div class="bg-white p-3 rounded border-start border-4 border-warning mt-3">
+                        <div class="text-warning mb-1">${stars}</div>
+                        <div class="small text-muted fst-italic">"${job.review || "Great work!"}"</div>
                     </div>
                 `;
             }
 
-            // Render the card
             card.innerHTML = `
-                <div class="job-title" style="display: flex; justify-content: space-between;">
-                    ${job.title} 
-                    <span class="status-badge" style="background: ${statusBg}; color: ${statusColor};">${statusText}</span>
-                </div>
-                <div class="job-meta">Category: ${job.category}</div>
-                <div style="font-size: 14px; margin-bottom: 10px;">${job.description}</div>
-                
-                <div style="margin-bottom: 15px; padding: 10px; background: #E0E7FF; border-radius: 5px; font-size: 13px;">
-                    <strong>📍 Job Address:</strong><br>
-                    <a href="https://maps.google.com/?q=${encodeURIComponent(job.location)}" target="_blank" style="color: var(--primary); text-decoration: none; font-weight: bold;">
-                        ${job.location} (Click for Directions)
-                    </a>
-                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h5 class="card-title fw-bold mb-0">${job.title}</h5>
+                        <span class="badge ${badgeClass} rounded-pill px-3 py-2">${badgeText}</span>
+                    </div>
+                    <span class="badge bg-white text-secondary border mb-3"><i class="bi bi-tag-fill me-1"></i>${job.category}</span>
+                    <p class="card-text text-muted small">${job.description}</p>
+                    
+                    <div class="alert alert-primary py-2 px-3 mb-3 d-flex align-items-center justify-content-between">
+                        <div>
+                            <i class="bi bi-geo-alt-fill text-primary me-1"></i>
+                            <span class="fw-bold small">Job Location Unlocked:</span>
+                        </div>
+                        <a href="https://maps.google.com/?q=${encodeURIComponent(job.location)}" target="_blank" class="btn btn-sm btn-primary fw-bold">Get Directions</a>
+                    </div>
 
-                ${customerHtml}
-                ${reviewHtml}
+                    ${customerHtml}
+                    ${reviewHtml}
+                </div>
             `;
             container.appendChild(card);
         }
-    } catch (error) {
-        container.innerHTML = '<p style="color: red;">Failed to load your active jobs.</p>';
-    }
-}
-
-// ==========================================
-// --- LEETCODE PROFILE MODAL LOGIC ---
-// ==========================================
-const profileModal = document.getElementById("profileModal");
-const profileAvatarBtn = document.getElementById("profileAvatar"); 
-const closeProfileBtn = document.getElementById("closeProfileModal");
-
-if (profileAvatarBtn) {
-    profileAvatarBtn.onclick = async function() {
-        profileModal.style.display = "flex"; 
-        await loadLeetCodeProfile();
-    }
-}
-
-if (closeProfileBtn) {
-    closeProfileBtn.onclick = function() {
-        profileModal.style.display = "none";
-    }
-}
-
-async function loadLeetCodeProfile() {
-    const container = document.getElementById('profileBadgesContainer');
-    container.innerHTML = '<p style="color: #94A3B8;">Loading badges...</p>';
-
-    try {
-        // Fetch Global Stats
-        const userRes = await fetch(`http://127.0.0.1:8000/auth/user/${userId}`);
-        const userData = await userRes.json();
-        
-        document.getElementById('modalProName').innerText = userData.name;
-        document.getElementById('modalProTitle').innerText = `⭐ Level ${userData.level || 1}`;
-        document.getElementById('modalProXP').innerText = `${userData.xp || 0} XP`;
-
-        // Fetch Specific Badges
-        const skillsRes = await fetch(`http://127.0.0.1:8000/auth/user/${userId}/skills`);
-        const skills = await skillsRes.json();
-        
-        if (skills.length === 0) {
-            container.innerHTML = '<div style="color: #94A3B8; font-style: italic;">No badges earned yet.</div>';
-            return;
-        }
-
-        container.innerHTML = ''; 
-        skills.forEach(skill => {
-            // Assign Emoji
-            let icon = "🏅";
-            const cat = skill.category.toLowerCase();
-            if(cat.includes("plumb")) icon = "🚰";
-            if(cat.includes("electric")) icon = "⚡";
-            if(cat.includes("clean")) icon = "🧹";
-
-            container.innerHTML += `
-                <div style="background: #1E293B; padding: 15px; border-radius: 8px; border: 1px solid #334155; display: flex; align-items: center;">
-                    <div style="font-size: 30px; margin-right: 15px;">${icon}</div>
-                    <div>
-                        <div style="font-weight: bold; font-size: 14px; color: white;">${skill.category}</div>
-                        <div style="font-size: 12px; color: #38BDF8;">Lv. ${skill.level} (${skill.xp} XP)</div>
-                    </div>
-                </div>
-            `;
-        });
-    } catch (error) {
-        container.innerHTML = '<p style="color: red;">Failed to load profile data.</p>';
-    }
+    } catch (error) { container.innerHTML = '<div class="alert alert-danger">Failed to load your active jobs.</div>'; }
 }

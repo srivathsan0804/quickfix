@@ -1,105 +1,155 @@
-// --- Form Toggling Logic ---
-const loginForm = document.getElementById('loginForm');
-const registerForm = document.getElementById('registerForm');
-const showLoginBtn = document.getElementById('showLoginBtn');
-const showRegisterBtn = document.getElementById('showRegisterBtn');
-const formTitle = document.getElementById('formTitle');
-const messageDiv = document.getElementById('message');
+// ==========================================
+// 1. CUSTOMER LOGIN LOGIC
+// ==========================================
+const customerLoginForm = document.getElementById('customerLoginForm');
 
-showLoginBtn.addEventListener('click', () => {
-    loginForm.style.display = 'block';
-    registerForm.style.display = 'none';
-    showLoginBtn.style.backgroundColor = 'var(--primary)';
-    showRegisterBtn.style.backgroundColor = 'var(--text-muted)';
-    formTitle.innerText = "Login to Quick Fix";
-    messageDiv.innerText = "";
-});
+if (customerLoginForm) {
+    customerLoginForm.addEventListener('submit', async function(event) {
+        event.preventDefault(); // Stop page refresh
+        
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const submitBtn = customerLoginForm.querySelector('button');
 
-showRegisterBtn.addEventListener('click', () => {
-    loginForm.style.display = 'none';
-    registerForm.style.display = 'block';
-    showLoginBtn.style.backgroundColor = 'var(--text-muted)';
-    showRegisterBtn.style.backgroundColor = 'var(--primary)';
-    formTitle.innerText = "Join Quick Fix";
-    messageDiv.innerText = "";
-});
+        // Visual feedback
+        submitBtn.innerText = "Authenticating...";
 
+        try {
+            const response = await fetch('http://127.0.0.1:8000/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, password: password })
+            });
 
-// --- Login Logic ---
-loginForm.addEventListener('submit', async function(event) {
-    event.preventDefault();
-    
-    const email = document.getElementById('loginEmail').value;
-    const password = document.getElementById('loginPassword').value;
+            const data = await response.json();
 
-    messageDiv.innerText = "Logging in...";
-    messageDiv.style.color = "var(--primary)";
-
-    try {
-        const response = await fetch('http://127.0.0.1:8000/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email, password: password })
-        });
-
-        const data = await response.json();
-
-        if (response.ok) {
-            messageDiv.innerText = "Success! Redirecting...";
-            messageDiv.style.color = "var(--success)";
-            
-            // NEW LOGIC: Save the ID into separate sessionStorage buckets based on their role!
-            // This allows you to have a Pro and a Customer logged in on different tabs at the same time.
-            if (data.role === 'customer') {
-                sessionStorage.setItem("quickFixCustomerId", data.id);
-                setTimeout(() => window.location.href = 'customer.html', 800);
-            } else if (data.role === 'professional') {
-                sessionStorage.setItem("quickFixProId", data.id);
-                setTimeout(() => window.location.href = 'professional.html', 800);
+            if (response.ok) {
+                // Security Check: Make sure a Pro doesn't log into the Customer side
+                if (data.role === 'customer') {
+                    submitBtn.innerText = "Success! Redirecting...";
+                    submitBtn.classList.replace('btn-primary', 'btn-success'); // Turn button green
+                    
+                    sessionStorage.setItem("quickFixCustomerId", data.id);
+                    setTimeout(() => window.location.href = 'customer.html', 800);
+                } else {
+                    alert("Error: This email belongs to a Professional account. Please use the Pro Portal.");
+                    submitBtn.innerText = "Login as Customer";
+                }
+            } else {
+                alert(`Error: ${data.detail}`);
+                submitBtn.innerText = "Login as Customer";
             }
-            
-        } else {
-            messageDiv.innerText = `Error: ${data.detail}`;
-            messageDiv.style.color = "red";
+        } catch (error) {
+            alert("Failed to connect to the server. Is your Python backend running?");
+            submitBtn.innerText = "Login as Customer";
         }
-    } catch (error) {
-        messageDiv.innerText = "Failed to connect to the server.";
-        messageDiv.style.color = "red";
-    }
-});
+    });
+}
 
 
-// --- Registration Logic ---
-registerForm.addEventListener('submit', async function(event) {
-    event.preventDefault();
+// ==========================================
+// 2. PROFESSIONAL LOGIN LOGIC
+// ==========================================
+const proLoginForm = document.getElementById('proLoginForm');
 
-    const name = document.getElementById('name').value;
-    const email = document.getElementById('email').value;
-    const password = document.getElementById('password').value;
-    const role = document.getElementById('role').value;
+if (proLoginForm) {
+    proLoginForm.addEventListener('submit', async function(event) {
+        event.preventDefault(); // Stop page refresh
+        
+        const email = document.getElementById('proLoginEmail').value;
+        const password = document.getElementById('proLoginPassword').value;
+        const submitBtn = proLoginForm.querySelector('button');
 
-    messageDiv.innerText = "Registering...";
-    messageDiv.style.color = "var(--primary)";
+        // Visual feedback
+        submitBtn.innerText = "Authenticating...";
 
-    try {
-        const response = await fetch('http://127.0.0.1:8000/auth/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: name, email: email, password: password, role: role })
-        });
+        try {
+            const response = await fetch('http://127.0.0.1:8000/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, password: password })
+            });
 
-        const data = await response.json();
+            const data = await response.json();
 
-        if (response.ok) {
-            messageDiv.innerText = `Success! Account created. Please click Login.`;
-            messageDiv.style.color = "var(--success)";
-            registerForm.reset();
-        } else {
-            messageDiv.innerText = `Error: ${data.detail}`;
-            messageDiv.style.color = "red";
+            if (response.ok) {
+                // Security Check: Make sure a Customer doesn't log into the Pro side
+                if (data.role === 'professional') {
+                    submitBtn.innerText = "Success! Redirecting...";
+                    
+                    sessionStorage.setItem("quickFixProId", data.id);
+                    setTimeout(() => window.location.href = 'professional.html', 800);
+                } else {
+                    alert("Error: This email belongs to a Customer account. Please use the Customer Portal.");
+                    submitBtn.innerText = "Login as Professional";
+                }
+            } else {
+                alert(`Error: ${data.detail}`);
+                submitBtn.innerText = "Login as Professional";
+            }
+        } catch (error) {
+            alert("Failed to connect to the server. Is your Python backend running?");
+            submitBtn.innerText = "Login as Professional";
         }
-    } catch (error) {
-        messageDiv.innerText = "Failed to connect to the server.";
-        messageDiv.style.color = "red";
-    }
-});
+    });
+}
+
+
+// ==========================================
+// 3. REGISTRATION LOGIC (MODAL)
+// ==========================================
+const registerForm = document.getElementById('registerForm');
+
+if (registerForm) {
+    registerForm.addEventListener('submit', async function(event) {
+        event.preventDefault(); // Stop page refresh
+
+        const name = document.getElementById('regName').value;
+        const email = document.getElementById('regEmail').value;
+        const password = document.getElementById('regPassword').value;
+        const role = document.getElementById('regRole').value;
+        
+        const submitBtn = registerForm.querySelector('button[type="submit"]');
+        const messageDiv = document.getElementById('regMessage');
+
+        // Visual feedback
+        submitBtn.innerText = "Creating Account...";
+        messageDiv.innerText = "";
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, email: email, password: password, role: role })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                messageDiv.innerText = "🎉 Account created successfully! You can now log in.";
+                messageDiv.style.color = "#198754"; // Bootstrap success green
+                submitBtn.innerText = "Create Account";
+                registerForm.reset();
+                
+                // Automatically close the modal after 2 seconds
+                setTimeout(() => {
+                    const modalElement = document.getElementById('registerModal');
+                    const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                    if (modalInstance) {
+                        modalInstance.hide();
+                    }
+                    messageDiv.innerText = ""; // Clear message for next time
+                }, 2000);
+
+            } else {
+                messageDiv.innerText = `❌ Error: ${data.detail}`;
+                messageDiv.style.color = "#dc3545"; // Bootstrap danger red
+                submitBtn.innerText = "Create Account";
+            }
+        } catch (error) {
+            messageDiv.innerText = "❌ Failed to connect to the server.";
+            messageDiv.style.color = "#dc3545";
+            submitBtn.innerText = "Create Account";
+        }
+    });
+}

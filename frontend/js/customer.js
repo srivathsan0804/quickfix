@@ -1,55 +1,63 @@
-// 1. Check Login Status - NOW USING SESSION STORAGE
+// ==========================================
+// 1. AUTHENTICATION CHECK
+// ==========================================
 const userId = sessionStorage.getItem("quickFixCustomerId");
-if (!userId) { window.location.href = "index.html"; }
-
-window.onload = async function() {
-    await loadUserProfile();
-    await loadMyJobs();
-};
-
-async function loadUserProfile() {
-    try {
-        const response = await fetch(`http://127.0.0.1:8000/auth/user/${userId}`);
-        const user = await response.json();
-        document.getElementById('welcomeName').innerText = `Welcome, ${user.name}`;
-        document.getElementById('welcomeEmail').innerText = user.email;
-    } catch (error) { console.error("Failed to load profile", error); }
+if (!userId) { 
+    window.location.href = "index.html"; 
 }
 
-document.getElementById('logoutBtn').addEventListener('click', () => {
-    // NOW USING SESSION STORAGE
-    sessionStorage.removeItem("quickFixCustomerId");
-    window.location.href = "index.html";
-});
+window.onload = async function() {
+    await loadMyJobs();
+    
+    // Injecting some custom CSS for your Pro Hover Cards directly via JS so you don't have to edit the HTML `<style>` tag again
+    const style = document.createElement('style');
+    style.innerHTML = `
+        .pro-hover-container { position: relative; display: inline-block; cursor: pointer; font-weight: bold; color: #0f172a; }
+        .pro-hover-card { 
+            display: none; position: absolute; bottom: 120%; left: 0; width: 220px; 
+            background: #1e293b; color: white; padding: 15px; border-radius: 10px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 100; border: 1px solid #334155;
+        }
+        .pro-hover-container:hover .pro-hover-card { display: block; }
+    `;
+    document.head.appendChild(style);
+};
 
-// --- Smart Autocomplete Search Bar ---
+// ==========================================
+// 2. LOCATION AUTOCOMPLETE (LocationIQ)
+// ==========================================
 const locInput = document.getElementById('location');
 const suggestionsList = document.getElementById('address-suggestions');
-const locationIqToken = 'pk.5ded29f1a46d713001cd6d7fd31ab8d7'; // <--- PASTE TOKEN HERE
+const locationIqToken = 'pk.5ded29f1a46d713001cd6d7fd31ab8d7'; 
 let typingTimer;
 
-locInput.addEventListener('input', function() {
-    const query = locInput.value;
-    clearTimeout(typingTimer);
-    if (query.length < 4) return; 
+if (locInput) {
+    locInput.addEventListener('input', function() {
+        const query = locInput.value;
+        clearTimeout(typingTimer);
+        if (query.length < 4) return; 
 
-    typingTimer = setTimeout(async () => {
-        try {
-            const response = await fetch(`https://api.locationiq.com/v1/autocomplete?key=${locationIqToken}&q=${query}&limit=5`);
-            if (!response.ok) return;
-            const data = await response.json();
-            suggestionsList.innerHTML = ''; 
-            if (data && data.length > 0) {
-                data.forEach(item => {
-                    const option = document.createElement('option');
-                    option.value = item.display_name;
-                    suggestionsList.appendChild(option);
-                });
-            }
-        } catch (error) { console.error("Autocomplete Error:", error); }
-    }, 500); 
-});
-// --- AI VISION DIAGNOSTIC TOOL ---
+        typingTimer = setTimeout(async () => {
+            try {
+                const response = await fetch(`https://api.locationiq.com/v1/autocomplete?key=${locationIqToken}&q=${query}&limit=5`);
+                if (!response.ok) return;
+                const data = await response.json();
+                suggestionsList.innerHTML = ''; 
+                if (data && data.length > 0) {
+                    data.forEach(item => {
+                        const option = document.createElement('option');
+                        option.value = item.display_name;
+                        suggestionsList.appendChild(option);
+                    });
+                }
+            } catch (error) { console.error("Autocomplete Error:", error); }
+        }, 500); 
+    });
+}
+
+// ==========================================
+// 3. AI VISION DIAGNOSTIC TOOL
+// ==========================================
 const aiImageInput = document.getElementById('aiImageInput');
 const aiLoadingText = document.getElementById('aiLoadingText');
 
@@ -58,11 +66,9 @@ if (aiImageInput) {
         const file = event.target.files[0];
         if (!file) return;
 
-        // Show the loading text
         aiLoadingText.style.display = 'inline-block';
-        aiLoadingText.innerText = "🤖 AI is analyzing image...";
+        aiLoadingText.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>🤖 AI analyzing...';
 
-        // Prepare the image to send to the backend
         const formData = new FormData();
         formData.append("file", file);
 
@@ -74,77 +80,96 @@ if (aiImageInput) {
 
             if (response.ok) {
                 const aiData = await response.json();
-                
-                // Auto-fill the form with Gemini's response!
                 document.getElementById('title').value = aiData.title;
                 document.getElementById('category').value = aiData.category;
                 document.getElementById('description').value = aiData.description;
                 
-                aiLoadingText.innerText = "✨ AI Diagnostic Complete!";
-                aiLoadingText.style.color = "var(--success)";
+                aiLoadingText.innerHTML = "✨ Diagnostic Complete!";
+                aiLoadingText.style.color = "#198754"; 
             } else {
-                aiLoadingText.innerText = "❌ AI couldn't analyze the image.";
-                aiLoadingText.style.color = "red";
+                aiLoadingText.innerText = "❌ Analysis failed.";
+                aiLoadingText.style.color = "#dc3545"; 
             }
         } catch (error) {
-            console.error(error);
             aiLoadingText.innerText = "❌ Network Error.";
-            aiLoadingText.style.color = "red";
+            aiLoadingText.style.color = "#dc3545";
         }
 
-        // Reset the text color after a few seconds
         setTimeout(() => {
             aiLoadingText.style.display = 'none';
             aiLoadingText.style.color = "#38BDF8";
-            aiImageInput.value = ''; // Reset input so they can upload again if needed
+            aiImageInput.value = ''; 
         }, 4000);
     });
 }
-// --- Posting a Job ---
-document.getElementById('postJobForm').addEventListener('submit', async function(event) {
-    event.preventDefault();
-    const title = document.getElementById('title').value;
-    const category = document.getElementById('category').value;
-    const location = document.getElementById('location').value;
-    const description = document.getElementById('description').value;
-    const messageDiv = document.getElementById('postMessage');
 
-    messageDiv.innerText = "Broadcasting...";
-    messageDiv.style.color = "var(--primary)";
+// ==========================================
+// 4. POSTING A JOB
+// ==========================================
+const postJobForm = document.getElementById('postJobForm');
+if (postJobForm) {
+    postJobForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        const title = document.getElementById('title').value;
+        const category = document.getElementById('category').value;
+        const location = document.getElementById('location') ? document.getElementById('location').value : "No location";
+        const description = document.getElementById('description').value;
+        const budget = document.getElementById('budget') ? document.getElementById('budget').value : 0;
+        
+        const submitBtn = postJobForm.querySelector('button[type="submit"]');
+        submitBtn.innerText = "Broadcasting...";
+        submitBtn.disabled = true;
 
-    try {
-        const response = await fetch('http://127.0.0.1:8000/jobs/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                title: title, description: description, category: category,
-                location: location, customer_id: parseInt(userId)
-            })
-        });
+        try {
+            const response = await fetch('http://127.0.0.1:8000/jobs/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: title, 
+                    description: description, 
+                    category: category,
+                    location: location, 
+                    budget: parseFloat(budget),
+                    customer_id: parseInt(userId)
+                })
+            });
 
-        if (response.ok) {
-            messageDiv.innerText = `Success! Request posted.`;
-            messageDiv.style.color = "var(--success)";
-            document.getElementById('postJobForm').reset();
-            loadMyJobs(); 
-        } else {
-            messageDiv.innerText = `Error posting job.`;
-            messageDiv.style.color = "red";
+            if (response.ok) {
+                postJobForm.reset();
+                loadMyJobs(); 
+            } else {
+                alert(`Error posting job.`);
+            }
+        } catch (error) { 
+            alert("Network Error."); 
+        } finally {
+            submitBtn.innerText = "Post Job to Marketplace";
+            submitBtn.disabled = false;
         }
-    } catch (error) { messageDiv.innerText = "Network Error."; messageDiv.style.color = "red"; }
-});
+    });
+}
 
-// --- Activity Feed ---
+// ==========================================
+// 5. LOAD ACTIVITY FEED (Bootstrap UI)
+// ==========================================
 async function loadMyJobs() {
-    const feed = document.getElementById('myJobsFeed');
-    feed.innerHTML = '<p>Loading your requests...</p>';
+    const feed = document.getElementById('jobsList');
+    if (!feed) return;
+    
+    feed.innerHTML = '<div class="text-center text-muted mt-5"><div class="spinner-border text-primary mb-3" role="status"></div><p>Loading your requests...</p></div>';
 
     try {
+        // Fetch all jobs for this specific customer
         const response = await fetch(`http://127.0.0.1:8000/jobs/customer/${userId}`);
         const jobs = await response.json();
 
         if (jobs.length === 0) {
-            feed.innerHTML = '<p style="color: var(--text-muted);">You have no active requests.</p>';
+            feed.innerHTML = `
+                <div class="text-center text-muted mt-5 p-5 bg-light rounded-4 border">
+                    <i class="bi bi-inbox fs-1 mb-3"></i>
+                    <h5>No active requests</h5>
+                    <p class="small">Post a new job using the form on the left to get started.</p>
+                </div>`;
             return;
         }
 
@@ -152,174 +177,127 @@ async function loadMyJobs() {
 
         for (const job of jobs) {
             const card = document.createElement('div');
-            card.className = 'job-card';
+            card.className = "card border shadow-sm mb-3";
             
             // Handle the 3 different statuses for the UI badge
-            let statusClass = 'status-open';
-            let statusText = 'Looking for Pros';
-            if (job.status === 'in_progress') { statusClass = 'status-progress'; statusText = 'In Progress'; }
-            if (job.status === 'completed') { statusClass = 'status-completed'; statusText = 'Completed'; }
+            let badgeClass = 'bg-warning text-dark';
+            let badgeText = 'Looking for Pros';
+            if (job.status === 'in_progress') { badgeClass = 'bg-primary'; badgeText = 'In Progress'; }
+            if (job.status === 'completed') { badgeClass = 'bg-success'; badgeText = 'Completed ✅'; }
 
             let html = `
-                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px;">
-                    <div style="font-weight: bold; font-size: 16px; color: var(--text-main);">${job.title}</div>
-                    <span class="status-badge ${statusClass}">${statusText}</span>
-                </div>
-                <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">${job.category} | 📍 ${job.location}</div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h5 class="card-title fw-bold mb-0">${job.title}</h5>
+                        <span class="badge ${badgeClass} rounded-pill px-3 py-2">${badgeText}</span>
+                    </div>
+                    <span class="badge bg-light text-secondary border mb-3"><i class="bi bi-tag-fill me-1"></i>${job.category}</span>
+                    ${job.location ? `<span class="badge bg-light text-secondary border mb-3 ms-1"><i class="bi bi-geo-alt-fill me-1"></i>${job.location}</span>` : ''}
+                    <p class="card-text text-muted small">${job.description}</p>
+                    <div class="border-top pt-3 mt-3">
             `;
 
             if (job.status === 'open') {
-                html += `<button onclick="checkBidsForJob(${job.id})" style="background: white; color: var(--primary); border: 1px solid var(--primary); padding: 8px;">Review Offers</button>`;
-                html += `<div id="bids-container-${job.id}" style="margin-top: 10px;"></div>`;
+                html += `
+                    <button onclick="checkBidsForJob(${job.id})" class="btn btn-outline-primary btn-sm fw-bold w-100">Review Offers</button>
+                    <div id="bids-container-${job.id}" class="mt-3"></div>
+                `;
             } 
             else if (job.status === 'in_progress') {
                 const proDetails = await getAssignedProfessional(job.id);
                 if (proDetails) {
                     html += `
-                        <div class="pro-card">
-                            <div class="pro-avatar">${proDetails.name.charAt(0)}</div>
+                        <div class="d-flex align-items-center bg-light p-3 rounded mb-3 border">
+                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold me-3" style="width: 40px; height: 40px;">${proDetails.name.charAt(0)}</div>
                             <div>
-                                <div style="font-weight: bold; font-size: 14px;">Assigned to: ${proDetails.name}</div>
-                                <div style="font-size: 13px; color: var(--text-muted);">Contact: ${proDetails.email}</div>
+                                <div class="fw-bold fs-6">Assigned to: ${proDetails.name}</div>
+                                <div class="text-muted small"><i class="bi bi-envelope me-1"></i>${proDetails.email} | <i class="bi bi-cash me-1"></i>$${proDetails.price}</div>
                             </div>
                         </div>
-                        
-                        <div style="display: flex; gap: 10px; margin-top: 15px;">
-                            <button onclick="openReviewModal(${job.id})" style="flex: 2; background: var(--success); color: white; padding: 10px; font-weight: bold;">✅ Mark Finished</button>
-                            
-                            <button onclick="triggerSOS(${job.id})" style="flex: 1; background: #DC2626; color: white; padding: 10px; font-weight: bold; border: 2px solid #991B1B;">🚨 SOS</button>
+                        <div class="d-flex gap-2">
+                            <button onclick="openReviewModal(${job.id})" class="btn btn-success fw-bold flex-grow-1"><i class="bi bi-check-circle me-1"></i>Mark Finished</button>
+                            <button onclick="triggerSOS(${job.id})" class="btn btn-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>SOS</button>
                         </div>
                     `;
                 }
             }
-            // IF COMPLETED, SHOW THE STARS!
             else if (job.status === 'completed') {
-                let stars = '⭐'.repeat(job.rating);
+                let stars = '⭐'.repeat(job.rating || 5);
                 html += `
-                    <div style="margin-top: 15px; padding: 15px; background: #FFFBEB; border-left: 4px solid #F59E0B; border-radius: 4px;">
-                        <div style="font-weight: bold; color: #F59E0B; margin-bottom: 5px;">${stars}</div>
-                        <div style="font-size: 13px; font-style: italic; color: var(--text-muted);">"${job.review}"</div>
+                    <div class="bg-light p-3 rounded border-start border-4 border-warning">
+                        <div class="text-warning mb-1">${stars}</div>
+                        <div class="small text-muted fst-italic">"${job.review || "Great work!"}"</div>
                     </div>
                 `;
             }
 
+            html += `</div></div>`; // Close card body and border-top
             card.innerHTML = html;
             feed.appendChild(card);
         }
-    } catch (error) { feed.innerHTML = '<p style="color: red;">Failed to load activity.</p>'; }
+    } catch (error) { feed.innerHTML = '<div class="alert alert-danger">Failed to load activity.</div>'; }
 }
 
-// --- Review Modal Logic ---
-let currentReviewJobId = null;
-
-function openReviewModal(jobId) {
-    currentReviewJobId = jobId;
-    document.getElementById('reviewModal').style.display = 'flex'; // Show the popup
-}
-
-function closeReviewModal() {
-    document.getElementById('reviewModal').style.display = 'none'; // Hide the popup
-    currentReviewJobId = null;
-    document.getElementById('reviewText').value = ''; 
-}
-
-async function submitReview() {
-    const rating = document.getElementById('starRating').value;
-    const reviewText = document.getElementById('reviewText').value;
-
-    if (!reviewText) {
-        alert("Please leave a quick text review!");
-        return;
-    }
-
-    try {
-        const response = await fetch(`http://127.0.0.1:8000/jobs/${currentReviewJobId}/complete`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                rating: parseInt(rating),
-                review: reviewText
-            })
-        });
-
-        if (response.ok) {
-            closeReviewModal();
-            loadMyJobs(); // Instantly reload to show the stars!
-        } else {
-            alert("Error saving review.");
-        }
-    } catch (error) {
-        alert("Network error.");
-    }
-}
-
-// --- UPDATED Helper Functions to fetch Bids & Pro Info WITH HOVER CARD ---
+// ==========================================
+// 6. BIDS & HOVER CARDS
+// ==========================================
 async function checkBidsForJob(jobId) {
     const container = document.getElementById(`bids-container-${jobId}`);
-    container.innerHTML = '<p style="font-size: 12px;">Loading offers...</p>';
+    container.innerHTML = '<div class="text-center small text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Loading offers...</div>';
     
     try {
         const response = await fetch(`http://127.0.0.1:8000/bids/job/${jobId}`);
         const bids = await response.json();
         
         if (bids.length === 0) { 
-            container.innerHTML = '<p style="font-size: 13px; color: var(--warning);">No offers yet.</p>'; 
+            container.innerHTML = '<div class="alert alert-warning py-2 small mb-0"><i class="bi bi-info-circle me-1"></i>No offers yet.</div>'; 
             return; 
         }
         
         container.innerHTML = '';
         
-        // Use a for...of loop because we need to await the Professional's profile data
         for (const bid of bids) {
             if (bid.status === 'pending') {
-                
-                // 1. Fetch the Professional's Global Profile (for XP and Level)
                 const proRes = await fetch(`http://127.0.0.1:8000/auth/user/${bid.professional_id}`);
                 const pro = await proRes.json();
 
-                // 2. Fetch the Professional's specific Badges/Skills
                 const skillsRes = await fetch(`http://127.0.0.1:8000/auth/user/${bid.professional_id}/skills`);
                 const skills = await skillsRes.json();
 
-                // 3. Find their highest-level skill to feature on the card
                 let topSkillText = "No verified skills yet";
                 if (skills && skills.length > 0) {
-                    // Sort skills so the highest level is first
                     skills.sort((a, b) => b.level - a.level);
                     topSkillText = `${skills[0].category} (Lv. ${skills[0].level})`;
                 }
 
-                // 4. Build the UI with the Hover Card
                 container.innerHTML += `
-                    <div class="bid-item" style="border: 1px solid #E5E7EB; padding: 15px; margin-top: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; background: white;">
-                        
+                    <div class="d-flex justify-content-between align-items-center p-3 border rounded mb-2 bg-white shadow-sm">
                         <div class="pro-hover-container">
-                            🛡️ ${pro.name} 
+                            <i class="bi bi-shield-check text-primary me-1"></i>${pro.name} 
                             
                             <div class="pro-hover-card">
                                 <div style="font-size: 16px; margin-bottom: 5px;">🛡️ ${pro.name}</div>
                                 <div style="color: #38BDF8; font-weight: bold; font-size: 14px; margin-bottom: 10px;">⭐ Level ${pro.level || 1}</div>
                                 <div style="font-size: 12px; color: #94A3B8; margin-bottom: 10px;">Total XP: ${pro.xp || 0}</div>
-                                
                                 <div style="font-size: 12px; border-top: 1px solid #334155; padding-top: 10px;">
-                                    <strong>Top Skill:</strong> ${topSkillText}
+                                    <strong>Top Skill:</strong><br>${topSkillText}
                                 </div>
                             </div>
                         </div>
                         
-                        <div style="display: flex; align-items: center; gap: 15px;">
-                            <div style="font-size: 18px; font-weight: bold; color: var(--success);">$${bid.amount}</div>
-                            <button onclick="acceptBid(${bid.id})" style="background: var(--success); color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold;">Accept</button>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="fs-5 fw-bold text-success">$${bid.amount}</div>
+                            <button onclick="acceptBid(${bid.id})" class="btn btn-success btn-sm fw-bold px-3">Accept</button>
                         </div>
                     </div>
                 `;
             }
         }
-    } catch (error) { container.innerHTML = '<p style="color: red; font-size: 12px;">Error loading bids.</p>'; }
+    } catch (error) { container.innerHTML = '<div class="alert alert-danger py-2 small mb-0">Error loading bids.</div>'; }
 }
 
 async function acceptBid(bidId) {
-    if(!confirm("Accept this offer?")) return;
+    if(!confirm("Accept this offer and hire the Professional?")) return;
     try {
         await fetch(`http://127.0.0.1:8000/bids/${bidId}/accept`, { method: 'PUT' });
         loadMyJobs(); 
@@ -338,17 +316,15 @@ async function getAssignedProfessional(jobId) {
     } catch (error) { return null; }
 }
 
-// --- Emergency SOS Protocol ---
+// ==========================================
+// 7. EMERGENCY SOS PROTOCOL
+// ==========================================
 async function triggerSOS(jobId) {
     const confirmSOS = confirm("🚨 EMERGENCY ALERT 🚨\n\nAre you sure you want to trigger an SOS? This will immediately share your live location and the Professional's identity with emergency services.");
-    
     if (!confirmSOS) return;
 
     try {
-        const response = await fetch(`http://127.0.0.1:8000/jobs/${jobId}/sos`, {
-            method: 'POST'
-        });
-
+        const response = await fetch(`http://127.0.0.1:8000/jobs/${jobId}/sos`, { method: 'POST' });
         if (response.ok) {
             const data = await response.json();
             alert(`🔴 SYSTEM OVERRIDE 🔴\n\n${data.message}\n\nPlease lock your door and remain calm.`);
@@ -358,4 +334,77 @@ async function triggerSOS(jobId) {
     } catch (error) {
         alert("Network error. Please dial emergency services directly.");
     }
+}
+
+// ==========================================
+// 8. REVIEW MODAL LOGIC (Dynamically Created)
+// ==========================================
+let currentReviewJobId = null;
+
+function openReviewModal(jobId) {
+    currentReviewJobId = jobId;
+    
+    // Instead of needing HTML, we generate the modal dynamically so it always works
+    let modalHtml = document.getElementById('dynamicReviewModal');
+    if (!modalHtml) {
+        modalHtml = document.createElement('div');
+        modalHtml.id = 'dynamicReviewModal';
+        modalHtml.innerHTML = `
+            <div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1050;">
+                <div class="bg-white p-4 rounded-4 shadow-lg" style="width: 90%; max-width: 400px;">
+                    <h4 class="fw-bold mb-3">Job Complete! 🎉</h4>
+                    <p class="text-muted small mb-3">Please rate the professional to help them level up their SkillGraph.</p>
+                    
+                    <label class="form-label fw-bold small">Rating</label>
+                    <select id="starRating" class="form-select mb-3">
+                        <option value="5">⭐⭐⭐⭐⭐ (Excellent)</option>
+                        <option value="4">⭐⭐⭐⭐ (Good)</option>
+                        <option value="3">⭐⭐⭐ (Average)</option>
+                        <option value="2">⭐⭐ (Poor)</option>
+                        <option value="1">⭐ (Terrible)</option>
+                    </select>
+
+                    <label class="form-label fw-bold small">Review</label>
+                    <textarea id="reviewText" class="form-control mb-4" rows="3" placeholder="They did a great job!"></textarea>
+
+                    <div class="d-flex gap-2">
+                        <button onclick="closeReviewModal()" class="btn btn-outline-secondary flex-grow-1">Cancel</button>
+                        <button onclick="submitReview()" class="btn btn-primary flex-grow-1">Submit Review</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalHtml);
+    } else {
+        modalHtml.style.display = 'flex';
+    }
+}
+
+function closeReviewModal() {
+    const modal = document.getElementById('dynamicReviewModal');
+    if (modal) modal.style.display = 'none';
+    currentReviewJobId = null;
+    if(document.getElementById('reviewText')) document.getElementById('reviewText').value = ''; 
+}
+
+async function submitReview() {
+    const rating = document.getElementById('starRating').value;
+    const reviewText = document.getElementById('reviewText').value;
+
+    if (!reviewText) { alert("Please leave a quick text review!"); return; }
+
+    try {
+        const response = await fetch(`http://127.0.0.1:8000/jobs/${currentReviewJobId}/complete`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rating: parseInt(rating), review: reviewText })
+        });
+
+        if (response.ok) {
+            closeReviewModal();
+            loadMyJobs(); 
+        } else {
+            alert("Error saving review.");
+        }
+    } catch (error) { alert("Network error."); }
 }

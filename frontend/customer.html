@@ -3,116 +3,156 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Dashboard - Quick Fix</title>
-    <link rel="stylesheet" href="css/style.css">
+    <title>Customer Portal - QuickFix</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
     <style>
-        .profile-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: var(--primary); color: white; padding: 20px; border-radius: 12px; }
-        .profile-header h2 { margin: 0; border: none; padding: 0; color: white;}
-        .logout-btn { background: rgba(255,255,255,0.2); border: 1px solid white; padding: 8px 15px; width: auto;}
-        .logout-btn:hover { background: white; color: var(--primary); }
-        .status-badge { display: inline-block; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
-        .status-open { background: #E0E7FF; color: #4338CA; }
-        .status-progress { background: #D1FAE5; color: #059669; }
-        .status-completed { background: #FEF3C7; color: #D97706; } /* New Gold Badge */
-        .pro-card { margin-top: 15px; padding: 15px; background: white; border: 1px solid #E5E7EB; border-radius: 8px; display: flex; align-items: center; gap: 15px;}
-        .pro-avatar { width: 40px; height: 40px; background: var(--text-main); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px;}
-        
-        /* THE REVIEW MODAL STYLES */
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 1000; }
-        .modal-card { background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
-        .modal-card h3 { margin-top: 0; color: var(--text-main); }
-        .modal-card select, .modal-card textarea { width: 100%; padding: 10px; margin-top: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit;}
-        .modal-card textarea { height: 80px; resize: none; }
-        .modal-buttons { display: flex; gap: 10px; margin-top: 15px; }
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        /* Top Navigation Styling */
+        .navbar-brand {
+            background: linear-gradient(135deg, #0d6efd, #0dcaf0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+        /* Card Styling */
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+            background: white;
+        }
+        /* Input Styling */
+        .form-control, .form-select {
+            border-radius: 10px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px 15px;
+        }
+        .form-control:focus, .form-select:focus {
+            box-shadow: none;
+            border-color: #0d6efd;
+            background-color: white;
+        }
+        .btn-custom {
+            border-radius: 10px;
+            font-weight: 600;
+            padding: 12px;
+        }
+        /* The AI Vision Box */
+        .ai-box {
+            background: linear-gradient(135deg, #1E293B, #0F172A);
+            border: 1px solid #38BDF8;
+            border-radius: 12px;
+            color: white;
+        }
     </style>
 </head>
 <body>
 
-    <div class="container" style="max-width: 800px; background: transparent; box-shadow: none; padding: 0;">
-        
-        <div class="profile-header">
-            <div>
-                <h2 id="welcomeName">Loading Profile...</h2>
-                <p id="welcomeEmail" style="margin: 5px 0 0 0; opacity: 0.8; font-size: 14px;">...</p>
-            </div>
-            <button id="logoutBtn" class="logout-btn">Log Out</button>
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4 py-3">
+    <div class="container">
+        <a class="navbar-brand fs-3" href="#">QuickFix</a>
+        <div class="d-flex align-items-center">
+            <span class="me-3 fw-bold text-secondary"><i class="bi bi-person-circle me-1"></i> Customer Portal</span>
+            <button class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold" onclick="logout()">Logout</button>
         </div>
-
-        <div class="professional-layout" style="max-width: 800px;">
-            <div class="panel" style="flex: 1;">
-                <h2>Request a Pro</h2>
-                <form id="postJobForm">
-                    <div style="background: linear-gradient(135deg, #1E293B, #0F172A); border: 1px solid #38BDF8; padding: 15px; border-radius: 8px; margin-bottom: 20px; color: white;">
-    <h3 style="margin-top: 0; margin-bottom: 5px; color: #38BDF8;">✨ AI Diagnostic Assistant</h3>
-    <p style="font-size: 13px; color: #94A3B8; margin-bottom: 15px;">Not sure what's broken? Upload a photo and let our AI write the technical details for you.</p>
-
-    <div style="display: flex; align-items: center; gap: 15px;">
-        <input type="file" id="aiImageInput" accept="image/*" style="display: none;">
-        
-        <label for="aiImageInput" style="background: #38BDF8; color: #0F172A; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 13px; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">
-            📸 Upload Photo
-        </label>
-        
-        <span id="aiLoadingText" style="font-size: 13px; color: #38BDF8; font-weight: bold; display: none;">🤖 AI is diagnosing...</span>
     </div>
-</div>
-                    <div class="form-group">
-                        <input type="text" id="title" placeholder="What do you need help with?" required>
+</nav>
+
+<div class="container pb-5">
+    <div class="row g-4">
+        
+        <div class="col-lg-5">
+            <div class="card p-4 sticky-top" style="top: 20px;">
+                <h4 class="fw-bold mb-4"><i class="bi bi-plus-circle-dotted text-primary me-2"></i>Post a Request</h4>
+                
+                <div class="ai-box p-3 mb-4">
+                    <h6 style="color: #38BDF8; margin-bottom: 5px;"><i class="bi bi-magic me-2"></i>AI Diagnostic Assistant</h6>
+                    <p class="small text-light opacity-75 mb-3">Not sure what's broken? Upload a photo and let our AI write the technical details.</p>
+                    
+                    <div class="d-flex align-items-center gap-3">
+                        <input type="file" id="aiImageInput" accept="image/*" style="display: none;">
+                        <label for="aiImageInput" class="btn btn-sm text-dark fw-bold" style="background-color: #38BDF8; border-radius: 8px; cursor: pointer;">
+                            <i class="bi bi-camera me-1"></i> Upload Photo
+                        </label>
+                        <span id="aiLoadingText" class="small fw-bold" style="color: #38BDF8; display: none;">🤖 AI is diagnosing...</span>
                     </div>
-                    <div class="form-group">
-                        <select id="category">
+                </div>
+
+                <form id="postJobForm">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">JOB TITLE</label>
+                        <input type="text" id="title" class="form-control" placeholder="e.g., Leaking kitchen sink pipe" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">CATEGORY</label>
+                        <select id="category" class="form-select" required>
                             <option value="Plumbing">Plumbing</option>
                             <option value="Electrical">Electrical</option>
-                            <option value="HVAC">HVAC / AC Repair</option>
                             <option value="Carpentry">Carpentry</option>
+                            <option value="Cleaning">Cleaning</option>
                             <option value="General Handyman">General Handyman</option>
+                            <option value="HVAC">HVAC</option>
                         </select>
                     </div>
                     
-                    <div class="form-group">
-                        <input type="text" id="location" list="address-suggestions" placeholder="Start typing your address..." required autocomplete="off">
+                    <div class="mb-3 position-relative">
+                        <label class="form-label small fw-bold text-muted">LOCATION</label>
+                        <input type="text" id="location" class="form-control" placeholder="Start typing address..." autocomplete="off" required>
                         <datalist id="address-suggestions"></datalist>
                     </div>
-
-                    <div class="form-group">
-                        <textarea id="description" placeholder="Describe the issue in detail..." required></textarea>
+                    
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">DESCRIPTION</label>
+                        <textarea id="description" class="form-control" rows="3" placeholder="Describe the issue in detail..." required></textarea>
                     </div>
-                    <button type="submit">Broadcast Request</button>
+                    
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-muted">MY BUDGET ($)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">$</span>
+                            <input type="number" id="budget" class="form-control border-start-0 ps-0" placeholder="150" required>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary btn-custom w-100">Post Job to Marketplace</button>
                 </form>
-                <div id="postMessage"></div>
             </div>
+        </div>
 
-            <div class="panel" style="flex: 1.5; background: #F9FAFB;">
-                <h2>My Activity</h2>
-                <div id="myJobsFeed">
-                    <p>Loading your requests...</p>
+        <div class="col-lg-7">
+            <div class="card p-4 min-vh-100">
+                <h4 class="fw-bold mb-4"><i class="bi bi-list-task text-primary me-2"></i>My Active Requests</h4>
+                
+                <div id="jobsList" class="d-flex flex-column gap-3">
+                    <div class="text-center text-muted mt-5">
+                        <div class="spinner-border text-primary mb-3" role="status"></div>
+                        <p>Loading your requests...</p>
+                    </div>
                 </div>
+                
             </div>
         </div>
-    </div>
 
-    <div id="reviewModal" class="modal-overlay">
-        <div class="modal-card">
-            <h3>Rate Your Professional</h3>
-            <p style="font-size: 14px; color: gray; margin-bottom: 5px;">How was the service?</p>
-            
-            <select id="starRating">
-                <option value="5">⭐⭐⭐⭐⭐ (Excellent)</option>
-                <option value="4">⭐⭐⭐⭐ (Great)</option>
-                <option value="3">⭐⭐⭐ (Good)</option>
-                <option value="2">⭐⭐ (Fair)</option>
-                <option value="1">⭐ (Poor)</option>
-            </select>
-            
-            <textarea id="reviewText" placeholder="Write a quick review about their work..."></textarea>
-            
-            <div class="modal-buttons">
-                <button onclick="submitReview()" style="background: var(--success);">Submit Review</button>
-                <button onclick="closeReviewModal()" style="background: #E5E7EB; color: black;">Cancel</button>
-            </div>
-        </div>
     </div>
+</div>
 
-    <script src="js/customer.js"></script>
+<script>
+    function logout() {
+        sessionStorage.clear();
+        window.location.href = 'index.html';
+    }
+</script>
+
+<script src="js/customer.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
