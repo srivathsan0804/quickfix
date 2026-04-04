@@ -1,0 +1,31 @@
+# ========================
+# 🔒 SECURITY (CRITICAL)
+# ========================
+.env
+
+# ========================
+# 🐍 PYTHON / FASTAPI
+# ========================
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ========================
+# 💻 SYSTEM CLUTTER
+# ========================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# ========================
+# 🛠️ EDITOR / IDE SETTINGS
+# ========================
+.vscode/
+.idea/
+*.swp
+*.swo

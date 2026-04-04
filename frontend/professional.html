@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Dashboard - Quick Fix</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .profile-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: var(--text-main); color: white; padding: 20px; border-radius: 12px; }
+        .profile-header h2 { margin: 0; border: none; padding: 0; color: white;}
+        .logout-btn { background: rgba(255,255,255,0.2); border: 1px solid white; padding: 8px 15px; width: auto;}
+        .logout-btn:hover { background: white; color: var(--text-main); }
+        .status-badge { display: inline-block; padding: 4px 8px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+        .status-open { background: #E0E7FF; color: #4338CA; }
+        .status-progress { background: #D1FAE5; color: #059669; }
+        
+        /* New Inline Bidding Input */
+        .bid-input-group { display: flex; gap: 10px; margin-top: 15px; }
+        .bid-input-group input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        .bid-input-group button { width: auto; padding: 10px 20px; background: var(--warning); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;}
+        .bid-input-group button:hover { background: #D97706; }
+        
+        /* Clickable Avatar Hover Effect */
+        #profileAvatar { transition: transform 0.2s, box-shadow 0.2s; }
+        #profileAvatar:hover { transform: scale(1.05); box-shadow: 0 0 15px rgba(56, 189, 248, 0.6) !important; }
+    </style>
+</head>
+<body>
+
+    <div class="container" style="max-width: 1000px; background: transparent; box-shadow: none; padding: 0;">
+        
+        <div class="profile-header">
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <div id="profileAvatar" title="View Public Profile" style="width: 55px; height: 55px; background: #38BDF8; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; cursor: pointer; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.2); color: #0F172A;">
+                    👤
+                </div>
+                <div>
+                    <h2 id="welcomeName">Loading Profile...</h2>
+                    <p id="welcomeEmail" style="margin: 5px 0 0 0; opacity: 0.8; font-size: 14px;">Professional Account</p>
+                </div>
+            </div>
+            <button id="logoutBtn" class="logout-btn">Log Out</button>
+        </div>
+
+        <div class="skillgraph-card" style="background: #1E293B; color: white; padding: 20px; border-radius: 12px; margin-bottom: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div>
+                    <span style="color: #94A3B8; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Current Rank</span>
+                    <h3 id="pro-title" style="margin: 0; font-size: 20px; color: #38BDF8;">⭐ Level 1: Novice</h3>
+                </div>
+                <div style="text-align: right;">
+                    <h3 id="pro-xp-text" style="margin: 0; font-size: 24px; font-weight: bold;">0 XP</h3>
+                    <span id="pro-xp-needed" style="color: #94A3B8; font-size: 12px;">250 XP to Next Level</span>
+                </div>
+            </div>
+            
+            <div style="width: 100%; background: #334155; border-radius: 8px; height: 12px; overflow: hidden;">
+                <div id="pro-progress-fill" style="width: 0%; background: linear-gradient(90deg, #38BDF8, #818CF8); height: 100%; border-radius: 8px; transition: width 0.5s ease-in-out;"></div>
+            </div>
+        </div>
+
+        <div id="profileModal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); backdrop-filter: blur(5px);">
+            <div style="background: #0F172A; margin: 5% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 800px; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.7); display: flex; overflow: hidden; border: 1px solid #334155;">
+                
+                <div style="flex: 1; background: #1E293B; padding: 30px; border-right: 1px solid #334155; text-align: center;">
+                    <div style="font-size: 60px; margin-bottom: 10px;">🛡️</div>
+                    <h2 id="modalProName" style="margin: 0 0 5px 0;">Pro Name</h2>
+                    <p style="color: #38BDF8; margin: 0 0 20px 0; font-weight: bold;" id="modalProTitle">⭐ Level 1</p>
+                    
+                    <div style="background: #0F172A; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+                        <div style="color: #94A3B8; font-size: 12px; text-transform: uppercase;">Total Experience</div>
+                        <div style="font-size: 24px; font-weight: bold;" id="modalProXP">0 XP</div>
+                    </div>
+                </div>
+
+                <div style="flex: 2; padding: 30px; position: relative; max-height: 70vh; overflow-y: auto;">
+                    <span id="closeProfileModal" style="position: absolute; right: 20px; top: 20px; color: #94A3B8; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+                    <h3 style="margin-top: 0; border-bottom: 1px solid #334155; padding-bottom: 10px;">Earned Badges</h3>
+                    
+                    <div id="profileBadgesContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-top: 20px;">
+                        </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="professional-layout" style="max-width: 1000px;">
+            <div class="panel" style="flex: 1.2;">
+                <h2>Job Market (Open Requests)</h2>
+                <div id="jobList">
+                    <p>Loading available jobs...</p>
+                </div>
+            </div>
+
+            <div class="panel" style="flex: 1; background: #FAFAFA;">
+                <h2>My Active Jobs</h2>
+                <div id="myActiveJobs">
+                    <p>Loading your assigned work...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/professional.js"></script>
+</body>
+</html>
